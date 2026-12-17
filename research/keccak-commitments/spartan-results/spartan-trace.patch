@@ -1,0 +1,75 @@
+diff --git a/src/plonky3_whir_pcs.rs b/src/plonky3_whir_pcs.rs
+index 2c60958..fd32fbc 100644
+--- a/src/plonky3_whir_pcs.rs
++++ b/src/plonky3_whir_pcs.rs
+@@ -1013,6 +1013,16 @@ where
+         validate_polynomial_shape(poly, config.num_variables)?;
+
+         let pcs = build_poseidon_plain_pcs::<Ext>(config)?;
++        if std::env::var_os("SPARTAN_TRACE").is_some() {
++            println!(r#"{{"event":"witness","width":1,"length":{}}}"#, poly.len());
++            eprintln!("WHIR starting_folding_pow={} final_queries={} final_pow={}",
++                pcs.config.starting_folding_pow_bits, pcs.config.final_queries, pcs.config.final_pow_bits);
++            let last = pcs.config.final_round_config();
++            for r in pcs.config.round_parameters.iter().chain(std::iter::once(&last)) {
++                eprintln!("WHIR vars={} domain={} fold={} log_inv_rate={} queries={} ood={} pow={} folding_pow={}",
++                    r.num_variables,r.domain_size,r.folding_factor,r.log_inv_rate,r.num_queries,r.ood_samples,r.pow_bits,r.folding_pow_bits);
++            }
++        }
+         observe_poseidon_plain_domain_separator::<Ext>(&pcs, challenger);
+
+         let polynomial = Poly::new(poly.clone());
+diff --git a/src/protocol.rs b/src/protocol.rs
+index 918a20a..840d3b6 100644
+--- a/src/protocol.rs
++++ b/src/protocol.rs
+@@ -2020,6 +2020,25 @@ where
+             pcs_config.mask_packing,
+             false,
+         )?;
++        if std::env::var_os("SPARTAN_TRACE").is_some() {
++            eprintln!("WHIR starting_folding_pow={} final_queries={} final_pow={} mask_queries={} source_randomness={:?}",
++                pcs.config.starting_folding_pow_bits, pcs.config.final_queries, pcs.config.final_pow_bits,
++                pcs.config.mask_queries, pcs.config.oracle_randomness);
++            let last = pcs.config.final_round_config();
++            for r in pcs.config.round_parameters.iter().chain(std::iter::once(&last)) {
++                eprintln!("WHIR vars={} domain={} fold={} log_inv_rate={} queries={} ood={} pow={} folding_pow={}",
++                    r.num_variables,r.domain_size,r.folding_factor,r.log_inv_rate,r.num_queries,r.ood_samples,r.pow_bits,r.folding_pow_bits);
++            }
++            for group in pcs.config.mask_groups() {
++                eprintln!("INTERNAL mask width={} len={} randomness={} domain={}",group.width,
++                    group.shape.message_len,group.shape.randomness_len,group.shape.domain_size);
++            }
++            let w = application_messages.len();
++            let n = application_messages[0].len();
++            assert!(application_messages.iter().all(|row| row.len() == n));
++            println!(r#"{{"event":"application","width":{w},"length":{n},"randomness":{},"domain":{}}}"#,
++                application_shape.shape.randomness_len,application_shape.shape.domain_size);
++        }
+         let mut application_group = {
+             let _profile = profile_scope("zk_application_mask_commit");
+             whir_prover
+@@ -2033,6 +2052,9 @@ where
+         witness_padded.resize(pk.shape_canonical.num_vars, F::ZERO);
+         let (witness_commitment, witness_prover_data) = {
+             let _profile = profile_scope("zk_witness_commit");
++            if std::env::var_os("SPARTAN_TRACE").is_some() {
++                println!(r#"{{"event":"witness","width":1,"length":{}}}"#, witness_padded.len());
++            }
+             whir_prover.commit(Poly::new(witness_padded.clone()), challenger, rng)
+         };
+         let instance = R1csInstance {
+@@ -2183,6 +2205,13 @@ where
+                 prover_data: handoff.mask_oracle.1,
+             };
+
++            if std::env::var_os("SPARTAN_TRACE").is_some() {
++                let w = sumcheck_group.messages.len();
++                let n = sumcheck_group.messages[0].len();
++                assert!(sumcheck_group.messages.iter().all(|row| row.len() == n));
++                println!(r#"{{"event":"inner_sumcheck","width":{w},"length":{n},"randomness":{},"domain":{}}}"#,
++                    inner_sumcheck_shape.shape.randomness_len,inner_sumcheck_shape.shape.domain_size);
++            }
+             let joint_residual =
+                 source_residual + application_group.claim() + sumcheck_group.claim();
+             (

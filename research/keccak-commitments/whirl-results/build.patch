@@ -1,0 +1,91 @@
+diff --git a/crates/sumcheck/src/prove.rs b/crates/sumcheck/src/prove.rs
+index 3ebe768..6012947 100644
+--- a/crates/sumcheck/src/prove.rs
++++ b/crates/sumcheck/src/prove.rs
+@@ -40,7 +40,6 @@ where
+     SC: SumcheckComputation<F, NF, EF>
+         + SumcheckComputation<F, EF, EF>
+         + SumcheckComputationPacked<F, EF>,
+-    StandardUniform: Distribution<EF>,
+     Challenger: FieldChallenger<F> + GrindingChallenger<Witness = F>,
+ {
+     let multilinears = multilinears.iter().map(|m| m.borrow()).collect::<Vec<_>>();
+@@ -127,7 +126,6 @@ where
+     NF: ExtensionField<F>,
+     EF: ExtensionField<NF> + ExtensionField<F> + TwoAdicField,
+     SC: SumcheckComputation<F, NF, EF> + SumcheckComputationPacked<F, EF>,
+-    StandardUniform: Distribution<EF>,
+     Challenger: FieldChallenger<F> + GrindingChallenger<Witness = F>,
+ {
+     let eq_mle = eq_factor
+@@ -259,10 +257,6 @@ where
+         .pow_bits::<EF>((comp_degree + usize::from(eq_factor.is_some())) * ((1 << skips) - 1));
+     fs_prover.pow_grinding(pow_bits);
+
+-    let folding_scalars = selectors
+-        .iter()
+-        .map(|s| s.evaluate(challenge))
+-        .collect::<Vec<_>>();
+     if let Some(eq_factor) = eq_factor {
+         *missing_mul_factor = Some(
+             // Recall taht if skips == 1, the selectors are S_0 and S_1 with
+diff --git a/crates/sumcheck/src/verify.rs b/crates/sumcheck/src/verify.rs
+index 699ac0a..b276c31 100644
+--- a/crates/sumcheck/src/verify.rs
++++ b/crates/sumcheck/src/verify.rs
+@@ -25,7 +25,6 @@ pub fn verify<F, EF, Challenger>(
+ where
+     F: TwoAdicField,
+     EF: ExtensionField<F> + TwoAdicField,
+-    StandardUniform: Distribution<EF>,
+     Challenger: FieldChallenger<F> + GrindingChallenger<Witness = F>,
+ {
+     let sumation_sets = vec![(0..2).map(|i| EF::from_usize(i)).collect::<Vec<_>>(); n_vars];
+@@ -48,7 +47,6 @@ pub fn verify_with_univariate_skip<F, EF, Challenger>(
+ where
+     F: TwoAdicField,
+     EF: ExtensionField<F> + TwoAdicField,
+-    StandardUniform: Distribution<EF>,
+     Challenger: FieldChallenger<F> + GrindingChallenger<Witness = F>,
+ {
+     let mut max_degree_per_vars = vec![degree * ((1 << skips) - 1)];
+@@ -75,7 +73,6 @@ fn verify_core<EF, F, Challenger>(
+ where
+     F: TwoAdicField,
+     EF: ExtensionField<F> + TwoAdicField,
+-    StandardUniform: Distribution<EF>,
+     Challenger: FieldChallenger<F> + GrindingChallenger<Witness = F>,
+ {
+     assert_eq!(max_degree_per_vars.len(), sumation_sets.len(),);
+diff --git a/crates/utils/src/multilinear.rs b/crates/utils/src/multilinear.rs
+index d86ccfb..f9c3b7e 100644
+--- a/crates/utils/src/multilinear.rs
++++ b/crates/utils/src/multilinear.rs
+@@ -11,7 +11,6 @@ pub fn fold_multilinear_in_small_field<F: Field, EF: ExtensionField<F>>(
+     scalars: &[F],
+ ) -> EvaluationsList<EF> {
+     assert!(scalars.len().is_power_of_two() && scalars.len() <= m.num_evals());
+-    let new_size = m.num_evals() / scalars.len();
+
+     // Case skips == 1:
+     if scalars.len() == 2 {
+@@ -41,19 +40,6 @@ pub fn fold_multilinear_in_small_field<F: Field, EF: ExtensionField<F>>(
+                 .collect(),
+         )
+     }
+-
+-    EvaluationsList::new(
+-        (0..new_size)
+-            .into_par_iter()
+-            .map(|i| {
+-                scalars
+-                    .iter()
+-                    .enumerate()
+-                    .map(|(j, s)| m.evals()[i + j * new_size] * *s)
+-                    .sum()
+-            })
+-            .collect(),
+-    )
+ }
+
+ // TODO packing for all the cases

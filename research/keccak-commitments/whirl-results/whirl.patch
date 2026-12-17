@@ -1,0 +1,43 @@
+diff --git a/crates/air/src/prove.rs b/crates/air/src/prove.rs
+index 10f744b..a293b79 100644
+--- a/crates/air/src/prove.rs
++++ b/crates/air/src/prove.rs
+@@ -138,6 +138,24 @@ where
+         );
+         let mut statement =
+             whir_params.initial_statement(packed_pol.clone(), SumcheckStrategy::Classic);
++        if std::env::var_os("WHIRL_AUDIT").is_some() {
++            // Only shapes. Packed witness is the sole SNARK-level PCS call.
++            eprintln!("commit,packed_witness,{},{},{},{},{},{}",
++                witness.len(), 1usize << log_length, packed_pol.num_evals(),
++                self.n_constraints, self.constraint_degree, self.n_preprocessed_columns());
++            let last = whir_params.final_round_config();
++            for (i, r) in whir_params.round_parameters.iter().chain([&last]).enumerate() {
++                let ext = if i == 0 { 1 } else { _ext_dim };
++                let ood = if i == 0 { whir_params.commitment_ood_samples }
++                    else { whir_params.round_parameters[i - 1].ood_samples };
++                let fold_pow = if i == 0 { whir_params.starting_folding_pow_bits }
++                    else { whir_params.round_parameters[i - 1].folding_pow_bits };
++                eprintln!("rs,{},{},{},{},{},{},{},{},{}", i,
++                    1usize << (r.num_variables + r.folding_factor), r.domain_size,
++                    ext, r.folding_factor, r.num_queries, r.pow_bits, ood, fold_pow);
++            }
++            eprintln!("end,{},{}",whir_params.final_sumcheck_rounds,whir_params.final_folding_pow_bits);
++        }
+         let packed_witness = committer
+             .commit::<_, F, W, W, DIGEST_ELEMS>(
+                 &dft,
+diff --git a/crates/air/src/table.rs b/crates/air/src/table.rs
+index 35db548..f562455 100644
+--- a/crates/air/src/table.rs
++++ b/crates/air/src/table.rs
+@@ -41,6 +41,9 @@ where
+     {
+         let symbolic_constraints = get_symbolic_constraints(&air, 0, num_public_values);
+         let n_constraints = symbolic_constraints.len();
++        if std::env::var_os("WHIRL_AUDIT").is_some() {
++            eprintln!("degree,{}", symbolic_constraints.iter().map(|c| c.degree_multiple()).max().unwrap_or_default());
++        }
+
+         Self {
+             log_length,

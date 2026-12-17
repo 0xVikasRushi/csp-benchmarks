@@ -1,0 +1,29 @@
+diff --git a/whir/src/pcs.rs b/whir/src/pcs.rs
+index 6356349..d18e5c6 100644
+--- a/whir/src/pcs.rs
++++ b/whir/src/pcs.rs
+@@ -117,6 +117,24 @@ where
+             self.dft.dft_batch(mat).to_row_major_matrix()
+         });
+
++        // Local benchmark audit. No witness, transcript, roots or opening values.
++        extern crate std;
++        if std::env::var_os("PROFILE_CALLS").is_some() {
++            for dim in &concat_mats.meta.dimensions {
++                std::eprintln!("commit height={} width={} base_elements={} packed={} encoded={}",
++                    dim.height, dim.width, dim.height * dim.width,
++                    concat_mats.values.len(), folded_matrix.height() * folded_matrix.width());
++            }
++            std::eprintln!("initial ood={} fold_pow={}", config.commitment_ood_samples, config.starting_folding_pow_bits);
++            for (i, r) in config.round_parameters.iter().enumerate() {
++                std::eprintln!("round={} vars={} domain={} fold={} queries={} pow={} fold_pow={} ood={}",
++                    i, r.num_variables, r.domain_size, r.folding_factor,
++                    r.num_queries, r.pow_bits, r.folding_pow_bits, r.ood_samples);
++            }
++            std::eprintln!("final queries={} pow={} fold_pow={} sumchecks={}",
++                config.final_queries, config.final_pow_bits, config.final_folding_pow_bits, config.final_sumcheck_rounds);
++        }
++
+         let mmcs = MerkleTreeMmcs::new(
+             self.whir.merkle_hash.clone(),
+             self.whir.merkle_compress.clone(),
